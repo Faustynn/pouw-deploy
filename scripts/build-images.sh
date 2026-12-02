@@ -39,7 +39,7 @@ fi
 
 # repository      directory with Dockerfile  image             required file                 compose services (comma-separated)
 images=(
-    "pouw-node      .       pouw-node              Dockerfile                    genesis,node-1,node-2,node-3"
+    "pouw-node      .       pouw-node              Dockerfile                    genesis,node-1,node-2,node-3,node-4,node-5"
     "pouw-indexer   .       pouw-indexer           Dockerfile                    indexer"
     "pouw-workload  .       pouw-workload          Dockerfile                    workload"
     "pouw-dashboard web     pouw-dashboard         web/package.json              dashboard"

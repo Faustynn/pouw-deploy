@@ -2,23 +2,23 @@
 # Runs the Deploy workflow (GitHub Actions → SSH → scripts/remote.sh on the
 # server) and waits for its result. Called by Jenkins:
 #
-#   GH_TOKEN=<token GitHub App> ./scripts/gh-deploy.sh <staging|dev> deploy <sha of pouw-deploy>
-#   GH_TOKEN=<token GitHub App> ./scripts/gh-deploy.sh <staging|dev> load <scenario|off>
+#   GH_TOKEN=<token GitHub App> ./scripts/gh-deploy.sh staging deploy <sha of pouw-deploy>
+#   GH_TOKEN=<token GitHub App> ./scripts/gh-deploy.sh staging load <scenario|off>
 #
 # deploy takes the service versions from build/versions.env (scripts/build-images.sh).
 # The GitHub App needs the Actions: Read and write permission.
 set -euo pipefail
 
-target="${1:?Usage: $0 <staging|dev> deploy <sha> | load <scenario|off>}"
-action="${2:?Usage: $0 <staging|dev> deploy <sha> | load <scenario|off>}"
-arg="${3:?Usage: $0 <staging|dev> deploy <sha> | load <scenario|off>}"
+target="${1:?Usage: $0 staging deploy <sha> | load <scenario|off>}"
+action="${2:?Usage: $0 staging deploy <sha> | load <scenario|off>}"
+arg="${3:?Usage: $0 staging deploy <sha> | load <scenario|off>}"
 repo="PoUW-ZK/pouw-deploy"
 api="https://api.github.com/repos/$repo/actions"
 # Part of the run name, so this run is found even when another one starts in
 # the same minute (the dispatch API does not return the run)
 request="${BUILD_TAG:-manual}-$(date +%s)"
 
-[[ "$target" == staging || "$target" == dev ]] || { echo "Unknown network: $target" >&2; exit 2; }
+[[ "$target" == staging ]] || { echo "Unknown network: $target" >&2; exit 2; }
 case "$action" in
     deploy)
         [[ "$arg" =~ ^[0-9a-f]{40}$ ]] || { echo "deploy needs a full commit SHA" >&2; exit 2; }

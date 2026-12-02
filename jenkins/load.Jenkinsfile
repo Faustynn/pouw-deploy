@@ -1,7 +1,7 @@
-// The default load of a network on the server: workload-driver runs SCENARIO
-// of pouw-workload again and again, off = no load (make load-start / load-stop).
-// PouwZK-staging/load switches staging, PouwZK-dev/load the dev network; both
-// go through the Deploy workflow (scripts/gh-deploy.sh → remote.sh load).
+// The default load of staging: workload-driver runs SCENARIO of pouw-workload
+// again and again, off = no load (make load-start / load-stop). Job
+// PouwZK-staging/load, through the Deploy workflow (scripts/gh-deploy.sh →
+// remote.sh load).
 // Watch it in Grafana: PoUW · Load test.
 
 pipeline {
@@ -17,13 +17,10 @@ pipeline {
         stage('Switch the default load') {
             steps {
                 script {
-                    def network = env.JOB_NAME.startsWith('PouwZK-dev/') ? 'dev' : 'staging'
-                    currentBuild.description = "${network}: ${params.SCENARIO}"
+                    currentBuild.description = "staging: ${params.SCENARIO}"
                     withCredentials([usernamePassword(credentialsId: 'github-app',
                             usernameVariable: 'GH_APP', passwordVariable: 'GH_TOKEN')]) {
-                        withEnv(["NETWORK=${network}"]) {
-                            sh './scripts/gh-deploy.sh "$NETWORK" load "$SCENARIO"'
-                        }
+                        sh './scripts/gh-deploy.sh staging load "$SCENARIO"'
                     }
                 }
             }

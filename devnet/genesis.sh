@@ -9,7 +9,7 @@
 # at 10 s (pouw-node docs/CHAINSPEC.md); on the server (no SHA extensions, the
 # miners of staging and dev next to the Jenkins test copies) a new chain made a
 # block in about a minute and the load test timed out waiting for a transfer.
-# The server sets 2^233 - 1 (the Jenkins agent, the dev network); the target
+# The server sets 2^233 - 1 (the Jenkins agent); the target
 # rule then tunes the chain to 10 s either way. A fast CPU (GitHub runners)
 # keeps the default, an easier target would give it blocks every second.
 #

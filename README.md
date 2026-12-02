@@ -26,7 +26,7 @@ monitoring (Prometheus, Grafana), the network tests and Jenkins, which tests
 | Alertmanager (alerts by e-mail) | - | <http://localhost:9093> | always |
 | Grafana | - | <http://localhost:3000> | always |
 | backup (nightly dump of the database) | - | `BACKUP_DIR`, default `./backups` | always |
-| node-1, node-2, node-3 (the devnet, see below) | pouw-node | inside the network only | always |
+| node-1 … node-5 (the devnet, see below) | pouw-node | inside the network only | always |
 | light-node (verified read API) | pouw-node | inside the network only | always |
 | indexer | pouw-indexer | <http://localhost:8083> | always |
 | workload | pouw-workload | inside the network only | always |
@@ -59,7 +59,7 @@ make load SCENARIO=transfers          # 20 tx/s stress test
 ```
 
 The workload reads through `light-node` and submits round-robin to
-`node-1`, `node-2`, and `node-3`. The same scenarios are available in the
+`node-1` … `node-5`. The same scenarios are available in the
 Jenkins job **PouwZK-dev → load-test** (in a test copy of the network). Grafana observes a run; switching a scenario is done
 through the `make` command, Jenkins, or `POST /api/v1/start`.
 
@@ -79,7 +79,7 @@ role `anonymous`, like the explorer), Jenkins `admin` /
 
 ### The devnet
 
-Three nodes of pouw-node on one chain:
+Five nodes of pouw-node on one chain:
 
 - **Genesis.** The service `genesis` writes the chain spec once, when the volume
   `devnet` is empty: `devnet/chainspec.json` (a copy of
@@ -87,15 +87,16 @@ Three nodes of pouw-node on one chain:
   `genesis.timestamp`. The target schedule counts from that time, so a chain
   started days after its genesis would mine a burst of easy blocks. Every test
   copy gets a genesis of its own, staging keeps its one in the volume.
-- **Nodes.** Each has its own volume (RocksDB and the node key). All three
+- **Nodes.** Each has its own volume (RocksDB and the node key). All five
   mine, like the miners of Bitcoin, and compete for every block. The rewards
   go to test keys of the contracts: node-1 to the key with seed 32 × `0x01`
   (`NODE_MINER_ADDRESS`, it also holds the genesis allocation), node-2 to
-  `miner-a` (32 × `0x0a`), node-3 to `miner-b` (32 × `0x0b`),
-  see `contracts/fixtures/chain.json` in pouw-docs. node-1 is the bootnode:
-  node-2 and node-3 dial it (`NODE_BOOTNODES`) and find each other through
+  `miner-a` (32 × `0x0a`), node-3 to `miner-b` (32 × `0x0b`)
+  (see `contracts/fixtures/chain.json` in pouw-docs), node-4 to the key with
+  seed 32 × `0x0c`, node-5 to 32 × `0x0d`. node-1 is the bootnode:
+  node-2..5 dial it (`NODE_BOOTNODES`) and find each other through
   it. The indexer reads node-1, the workload reads the verified light node, and
-  submissions rotate across all three full nodes. Prometheus scrapes all of
+  submissions rotate across all five full nodes. Prometheus scrapes all of
   them.
 - **Sync.** Gossip (pouw-node#130) carries new blocks to the other nodes, the
   initial sync (pouw-node#128) brings a node that was down up to the tip.
@@ -180,7 +181,7 @@ make down           # stop everything, data is kept for the next start
 | the whole network from GHCR `:main`, without building | `make up` |
 | logs of one service | `make logs SERVICE=indexer`, only the last hour: `SINCE=1h` |
 | what is built from where | `build/versions.txt` |
-| blocks in the explorer | nothing, the three nodes mine one about every 10 s from the start |
+| blocks in the explorer | nothing, the five nodes mine one about every 10 s from the start |
 | a new chain (new genesis, empty nodes and indexer) | `./scripts/devnet-reset.sh` |
 | start from an empty database | `docker compose down -v --remove-orphans` (deletes local data), `make dev` |
 | work on one service alone (fast loop) | that repository's README, section Run locally |
@@ -306,7 +307,7 @@ service, also for one that does not run: such a target is `down`, not an error.
 
 | Job | Target | Status |
 | --- | --- | --- |
-| `pouw-node` | `node-1:9100`, `node-2:9100`, `node-3:9100` (`/metrics`), label `instance="node-1"` ... | the devnet |
+| `pouw-node` | `node-1:9100` … `node-5:9100` (`/metrics`), label `instance="node-1"` ... | the devnet |
 | `pouw-light-node` | `light-node:8000/metrics` | the verified read service |
 | `pouw-indexer` | `indexer:8000/metrics` | down until the indexer serves `/metrics` |
 | `pouw-workload` | `workload:8001/metrics` | down until the workload serves `/metrics` |
@@ -459,7 +460,6 @@ make test-load      Load test in a separate network copy, like the Jenkins job P
 | Jenkins | <https://jenkins.147-175-151-18.sslip.io> (GitHub login) |
 | Grafana | <https://grafana.147-175-151-18.sslip.io> |
 | Explorer | <https://explorer.147-175-151-18.sslip.io> (GraphQL on `/v1/graphql`, the rest of Hasura is not reachable from outside) |
-| Dev network | <https://explorer-dev.147-175-151-18.sslip.io>, <https://grafana-dev.147-175-151-18.sslip.io> (below) |
 
 Changes reach the server only through `main`: every evening Jenkins builds
 `main` of all services, runs the smoke and e2e tests and, if they pass, the
@@ -475,7 +475,7 @@ Every service answers `GET /manage/info` with the commit, branch and build
 time of its image; after a deploy `scripts/remote.sh` compares them with the
 deployed versions and rolls back on a mismatch.
 
-## Developing through Jenkins (the dev network)
+## Developing through Jenkins
 
 Try a branch in the whole network before its PR is merged, without running
 the network on your laptop:
@@ -486,33 +486,23 @@ the network on your laptop:
    → Build with Parameters: `BRANCH=feature/x`. Optionally only some tests
    (`SMOKE`, `BACKUP`, `DEVNET`, `SERVICE_E2E`, `SERVICES`, `TESTS`). A change
    across repositories: job **all**, a branch per repository.
-3. Jenkins builds that branch with `main` of the other repositories, tests it
-   in a test copy and, when all tests ran and passed (and `DEPLOY` is on),
-   deploys the same commits to the **dev network**:
-   <https://explorer-dev.147-175-151-18.sslip.io>. Which commit runs there:
-   `https://explorer-dev.…/manage/info`, the build description, or Deploy →
-   `status` with target `dev`.
+3. Jenkins builds that branch with `main` of the other repositories and tests
+   it in a test copy of the network. Nothing is deployed from a branch.
 4. Merge the PR. **PouwZK-staging** works as before: CI on push and PR, the
    nightly build of `main` deploys to staging.
 
-The dev network is shared, the last green deploy wins. It runs next to
-staging on the same server: the checkout `../pouw-deploy-dev`, compose project
-`pouw-dev`, its own volumes and random secrets (`.secrets` there), nodes with
-a quarter of the CPU weight of staging (`NODE_CPU_SHARES`), no alert e-mails. The Caddy of staging serves it
-over the Docker network `pouw-edge` (`compose.edge.yml`). Set it up once with
-`./scripts/dev-setup.sh` from the checkout of staging.
+There is one network on the server: staging.
 
 | Jenkins | What it does |
 | --- | --- |
 | PouwZK-staging → PoUW-ZK | the multibranch jobs of every repository (CI, nightly, staging deploy) |
 | PouwZK-staging → load | the default load of staging: a scenario again and again, or `off` |
-| PouwZK-dev → pouw-node, pouw-indexer, pouw-workload, pouw-dashboard, pouw-deploy | `BRANCH` of that repository → tests → dev network |
-| PouwZK-dev → all | a branch per repository → tests → dev network |
-| PouwZK-dev → load | the default load of the dev network |
+| PouwZK-dev → pouw-node, pouw-indexer, pouw-workload, pouw-dashboard, pouw-deploy | `BRANCH` of that repository → tests |
+| PouwZK-dev → all | a branch per repository → tests |
 | PouwZK-dev → load-test | a graded load test in a test copy (report in the artifacts) |
 
-By hand, without Jenkins: GitHub → Actions → Deploy with `target` `staging` or
-`dev` and the action `deploy`, `restart`, `status` or `load` (with `scenario`).
+By hand, without Jenkins: GitHub → Actions → Deploy (target `staging`) with
+the action `deploy`, `restart`, `status` or `load` (with `scenario`).
 
 ## Troubleshooting
 
