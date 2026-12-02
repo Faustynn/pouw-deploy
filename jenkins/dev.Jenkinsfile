@@ -6,11 +6,9 @@
 //
 // The branch must be pushed to PoUW-ZK: Jenkins does not build forks, and
 // docker.yml publishes :sha-xxxxxxx of every branch pushed there. The job
-// builds the images (make images REFS=...), tests them in a test copy of the
-// network with the selection of jenkins/tests.groovy and, when everything was
-// selected and passed and DEPLOY is on, deploys the same commits to the dev
-// network on the server (explorer-dev.<domain>) after their images are in
-// GHCR. The dev network is shared: the last deploy wins.
+// builds the images (make images REFS=...) and tests them in a test copy of
+// the network with the selection of jenkins/tests.groovy. Nothing is deployed:
+// staging gets only main (the Jenkinsfile of pouw-deploy).
 
 // Repository -> branch, from the parameters of this job
 def branches() {
@@ -30,7 +28,7 @@ pipeline {
     agent { label 'docker' }
 
     options {
-        // as the Jenkinsfile: a cold build, the tests and the wait for GHCR
+        // a cold build and the tests
         timeout(time: 120, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '30'))
         disableConcurrentBuilds()
@@ -90,26 +88,6 @@ pipeline {
             steps {
                 script {
                     load('jenkins/tests.groovy').run(selection)
-                }
-            }
-        }
-        stage('Images in GHCR') {
-            when { expression { params.DEPLOY && selection?.full } }
-            steps {
-                sh './scripts/ghcr-wait.sh build/versions.env'
-            }
-        }
-        stage('Deploy to dev') {
-            when { expression { params.DEPLOY && selection?.full } }
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'github-app',
-                        usernameVariable: 'GH_APP', passwordVariable: 'GH_TOKEN')]) {
-                    withEnv(["DEPLOY_SHA=${deploySha}"]) {
-                        sh './scripts/gh-deploy.sh dev deploy "$DEPLOY_SHA"'
-                    }
-                }
-                script {
-                    currentBuild.description += '\ndeployed to the dev network'
                 }
             }
         }

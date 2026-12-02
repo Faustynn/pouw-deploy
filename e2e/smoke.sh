@@ -186,7 +186,7 @@ fi
 
 # Network services. How the devnet behaves (blocks, peers, the indexer behind
 # the node, ...) is tested by e2e/test_devnet.py.
-for n in node-1 node-2 node-3; do
+for n in node-1 node-2 node-3 node-4 node-5; do
     check "$n is healthy (REST API)" "$n" 'curl -fsS -o /dev/null http://localhost:8000/health'
 done
 
@@ -207,7 +207,7 @@ check "dashboard serves the explorer" dashboard \
 # What runs where: every service answers the commit of its image (build args
 # of docker.yml and make images). remote.sh also compares it with the deployed version.
 has_commit='grep -Eq "\"commit\": *\"[0-9a-f]{7}"'
-for n in node-1 node-2 node-3 indexer workload; do
+for n in node-1 node-2 node-3 node-4 node-5 indexer workload; do
     check "$n shows its commit at /manage/info" "$n" "curl -fsS http://localhost:8000/manage/info | $has_commit"
 done
 check "dashboard shows its commit at /manage/info" dashboard \

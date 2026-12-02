@@ -24,7 +24,7 @@ scrape_configs:
   # in Grafana and the alerts
   - job_name: pouw-node
     static_configs:
-      - targets: ["node-1:9100", "node-2:9100", "node-3:9100"]
+      - targets: ["node-1:9100", "node-2:9100", "node-3:9100", "node-4:9100", "node-5:9100"]
     relabel_configs:
       - source_labels: [__address__]
         regex: '(.+):\d+'

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts a new devnet: a new genesis, the nodes, the light node and the indexer
-# database from scratch. Run it in the checkout of the network to reset: on the
-# server ~/pouw/pouw-deploy-dev (the dev network) or ~/pouw/pouw-deploy (staging):
+# database from scratch. Run it in the checkout of the network to reset (on the
+# server ~/pouw/pouw-deploy):
 #
 #   ./scripts/devnet-reset.sh
 #
@@ -15,10 +15,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 # The compose project of this checkout, as docker compose sees it (the
-# environment, .env, compose.yml): pouw on staging, pouw-dev in the checkout of
-# the dev network. Its volumes are removed by name below, so it is never
-# guessed: COMPOSE_PROJECT_NAME is only in .env there, and a default of pouw
-# made a reset of the dev network go for the volumes of staging (30 Nov).
+# environment, .env, compose.yml), pouw on staging. Its volumes are removed by
+# name below, so it is never guessed from a default.
 project="$(docker compose config --format json | grep -m1 -oE '"name": *"[^"]+"' | cut -d'"' -f4)"
 [[ -n "$project" ]] || { echo "Cannot tell the compose project of $(pwd)" >&2; exit 1; }
 
@@ -28,8 +26,8 @@ read -r -p "Delete the chain of the devnet of project $project (genesis, nodes, 
 # What holds the chain or reads it from the database
 docker compose stop indexer hasura workload dashboard
 # The light node mounts the chain spec and keeps the headers of the old chain
-docker compose rm -fs genesis node-1 node-2 node-3 light-node
-for v in devnet node-1-data node-2-data node-3-data light-node-data; do
+docker compose rm -fs genesis node-1 node-2 node-3 node-4 node-5 light-node
+for v in devnet node-1-data node-2-data node-3-data node-4-data node-5-data light-node-data; do
     docker volume rm -f "${project}_$v" >/dev/null
 done
 docker compose exec -T postgres dropdb -U pouw --force pouw

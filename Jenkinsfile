@@ -1,5 +1,5 @@
 // Whole-network test: services are built from main of their repositories and
-// started in a test copy of the network, the devnet with 3 nodes and a genesis
+// started in a test copy of the network, the devnet with 5 nodes and a genesis
 // of its own. Then the smoke tests (e2e/smoke.sh), a backup with a trial
 // restore, the e2e tests of the devnet (e2e/test_devnet.py) and the e2e tests
 // of every service. Runs on push and PR, every evening on main (from scratch,
