@@ -7,7 +7,7 @@
 #
 #   make images SRC=..          # ../pouw-node, ../pouw-indexer, ...
 #
-# or with other branches than main (Jenkins PouwZK-dev), the rest from main:
+# or with other branches than main, the rest from main:
 #
 #   make images REFS="pouw-indexer=feature/x pouw-node=fix/y"
 #
@@ -39,7 +39,7 @@ fi
 
 # repository      directory with Dockerfile  image             required file                 compose services (comma-separated)
 images=(
-    "pouw-node      .       pouw-node              Dockerfile                    genesis,node-1,node-2,node-3"
+    "pouw-node      .       pouw-node              Dockerfile                    genesis,node-1,node-2,node-3,node-4,node-5"
     "pouw-indexer   .       pouw-indexer           Dockerfile                    indexer"
     "pouw-workload  .       pouw-workload          Dockerfile                    workload"
     "pouw-dashboard web     pouw-dashboard         web/package.json              dashboard"

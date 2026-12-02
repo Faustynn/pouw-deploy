@@ -20,9 +20,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Network: staging (main, the nightly build) or dev (any branch, PouwZK-dev in Jenkins)"
+        description: "Network: staging (main, the nightly build)"
         type: choice
-        options: [staging, dev]
+        options: [staging]
         default: staging
       action:
         description: What to do
@@ -30,7 +30,7 @@ on:
         options: [deploy, restart, status, load]
         default: deploy
       sha:
-        description: "Commit of pouw-deploy to deploy (empty = this run). staging: from main, dev: from any branch. Rollback = an older commit."
+        description: "Commit of pouw-deploy to deploy (empty = this run), from main. Rollback = an older commit."
         type: string
         required: false
       versions:
@@ -49,7 +49,7 @@ on:
 permissions:
   contents: read
 
-# One thing at a time on the server, whatever the network
+# One thing at a time on the server
 concurrency:
   group: deploy-server
   cancel-in-progress: false
@@ -80,22 +80,16 @@ jobs:
           VERSIONS: ${{ inputs.versions }}
           TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
-          # remote.sh takes staging when no network is named; staging stays
-          # without it, so a server still on an older remote.sh understands it
-          case "$NETWORK" in
-            staging) net="" ;;
-            dev) net="dev " ;;
-            *) echo "::error::Unknown target $NETWORK"; exit 1 ;;
-          esac
-          cmd="$net$ACTION"
+          [[ "$NETWORK" == staging ]] || { echo "::error::Unknown target $NETWORK"; exit 1; }
+          cmd="$ACTION"
           if [[ "$ACTION" == deploy ]]; then
             [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit SHA"; exit 1; }
             # remote.sh validates the versions; here we only check allowed characters
             [[ "$VERSIONS" =~ ^[A-Za-z0-9_=\ -]*$ ]] || { echo "::error::Invalid versions"; exit 1; }
-            cmd="${net}deploy $SHA $VERSIONS"
+            cmd="deploy $SHA $VERSIONS"
           elif [[ "$ACTION" == load ]]; then
             [[ "$SCENARIO" =~ ^[a-z0-9-]+$ ]] || { echo "::error::scenario: a name like transfers-steady, or off"; exit 1; }
-            cmd="${net}load $SCENARIO"
+            cmd="load $SCENARIO"
           fi
           set -o pipefail
           out="$RUNNER_TEMP/out.txt"

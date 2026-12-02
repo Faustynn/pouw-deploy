@@ -1,7 +1,7 @@
 name: pouw
 
 # Profiles (COMPOSE_PROFILES in .env):
-#   no profile   the network (the devnet of node-1..3, Postgres, indexer, Hasura,
+#   no profile   the network (the devnet of node-1..5, Postgres, indexer, Hasura,
 #                workload, the explorer), monitoring (Prometheus, Alertmanager,
 #                Grafana) and the nightly backup
 #   jenkins      Jenkins controller, agent and an isolated Docker for tests
@@ -41,17 +41,16 @@ x-health: &health
   start_period: 30s
   retries: 10
 
-# Nodes of the devnet (node-1..3), variables: pouw-node/README.md. Each node
+# Nodes of the devnet (node-1..5), variables: pouw-node/README.md. Each node
 # has its own volume (RocksDB and the node key) and reads the chain spec that
 # the service genesis made for this devnet. node-1 is the bootnode and the only
-# miner; node-2 and node-3 dial it (NODE_BOOTNODES) and find each other through it.
+# miner; node-2..5 dial it (NODE_BOOTNODES) and find each other through it.
 x-node: &node
   <<: [*restart, *logging]
   image: ghcr.io/pouw-zk/pouw-node:${NODE_VERSION:-main}
-  # Every node mines with a whole core. Where a second network shares the
-  # server (the dev network) its nodes get a lower CPU weight: full speed
-  # while cores are free, staging and Jenkins first when they are not. A hard
-  # cap (cpus: 0.5) nearly stopped the chain: 1 block in 3 minutes, not 20 s
+  # Every node mines with a whole core. NODE_CPU_SHARES lowers their CPU
+  # weight if Jenkins needs the cores first. A hard cap (cpus: 0.5) nearly
+  # stopped the chain: 1 block in 3 minutes, not 20 s
   cpu_shares: ${NODE_CPU_SHARES:-1024}
   depends_on:
     genesis:
@@ -333,7 +332,7 @@ services:
       - ./devnet:/template:ro
       - devnet:/devnet
 
-  # Three miners on one chain, like Bitcoin: every node mines, gossip
+  # Five miners on one chain, like Bitcoin: every node mines, gossip
   # (pouw-node#130) and the initial sync (pouw-node#128) keep them on the same
   # tip. The rewards go to test keys of the contracts
   # (pouw-docs contracts/fixtures/chain.json), so they can be spent with
@@ -374,6 +373,30 @@ services:
       - devnet:/devnet:ro
       - node-3-data:/data
 
+  node-4:
+    <<: *node
+    environment:
+      <<: *node-env
+      POUW_NODE_ID: node-4
+      POUW_BOOTNODES: ${NODE_BOOTNODES:-/dns4/node-1/tcp/30333}
+      # Reward: the test key with seed 32 × 0x0c
+      POUW_MINER_ADDRESS: ${NODE_4_MINER_ADDRESS:-addr:0b513ad9b4924015ca0902ed079044d3ac5dbec2306f06948c10da8eb6e39f2d}
+    volumes:
+      - devnet:/devnet:ro
+      - node-4-data:/data
+
+  node-5:
+    <<: *node
+    environment:
+      <<: *node-env
+      POUW_NODE_ID: node-5
+      POUW_BOOTNODES: ${NODE_BOOTNODES:-/dns4/node-1/tcp/30333}
+      # Reward: the test key with seed 32 × 0x0d
+      POUW_MINER_ADDRESS: ${NODE_5_MINER_ADDRESS:-addr:91a28a0b74381593a4d9469579208926afc8ad82c8839b7644359b9eba9a4b3a}
+    volumes:
+      - devnet:/devnet:ro
+      - node-5-data:/data
+
   light-node:
     <<: [*restart, *logging]
     image: ghcr.io/pouw-zk/pouw-node:${NODE_VERSION:-main}
@@ -384,7 +407,7 @@ services:
       POUW_DATA_DIR:
       POUW_CHAIN_SPEC: /devnet/chainspec.json
       POUW_LIGHT_DATA_DIR: /data
-      POUW_FULL_NODES: http://node-1:8000,http://node-2:8000,http://node-3:8000
+      POUW_FULL_NODES: http://node-1:8000,http://node-2:8000,http://node-3:8000,http://node-4:8000,http://node-5:8000
     volumes:
       - devnet:/devnet:ro
       - light-node-data:/data
@@ -394,6 +417,10 @@ services:
       node-2:
         condition: service_healthy
       node-3:
+        condition: service_healthy
+      node-4:
+        condition: service_healthy
+      node-5:
         condition: service_healthy
     healthcheck: *health
 
@@ -423,7 +450,7 @@ services:
       # It follows the chain of node-1, the bootnode
       NODE_URL: http://node-1:8000
       # and the event log (GET /v1/events) of every node of the devnet
-      EVENT_SOURCES: node-1=http://node-1:8000,node-2=http://node-2:8000,node-3=http://node-3:8000
+      EVENT_SOURCES: node-1=http://node-1:8000,node-2=http://node-2:8000,node-3=http://node-3:8000,node-4=http://node-4:8000,node-5=http://node-5:8000
     secrets:
       - postgres_password
     ports:
@@ -440,7 +467,7 @@ services:
     image: ghcr.io/pouw-zk/pouw-workload:${WORKLOAD_VERSION:-main}
     environment:
       LIGHT_NODE_URL: ${LIGHT_NODE_URL:-http://light-node:8000}
-      FULL_NODE_URLS: ${FULL_NODE_URLS:-http://node-1:8000,http://node-2:8000,http://node-3:8000}
+      FULL_NODE_URLS: ${FULL_NODE_URLS:-http://node-1:8000,http://node-2:8000,http://node-3:8000,http://node-4:8000,http://node-5:8000}
     volumes:
       # reads of the real devnet: POST /api/v1/start {"scenario_name": "devnet"}
       - ./devnet/workload.yaml:/opt/pouw-workload/scenarios/devnet.yaml:ro
@@ -594,9 +621,6 @@ services:
       GRAFANA_HOST: ${GRAFANA_HOST:-grafana.localhost}
       EXPLORER_HOST: ${EXPLORER_HOST:-explorer.localhost}
       ALERTMANAGER_HOST: ${ALERTMANAGER_HOST:-alerts.localhost}
-      # The dev network on the same server (scripts/dev-setup.sh), reached over EDGE_NETWORK
-      EXPLORER_DEV_HOST: ${EXPLORER_DEV_HOST:-explorer-dev.localhost}
-      GRAFANA_DEV_HOST: ${GRAFANA_DEV_HOST:-grafana-dev.localhost}
       ALERTMANAGER_USER: ${ALERTMANAGER_USER:-admin}
     secrets:
       - alertmanager_password
@@ -656,6 +680,8 @@ volumes:
   node-1-data:
   node-2-data:
   node-3-data:
+  node-4-data:
+  node-5-data:
   jenkins-home:
   jenkins-agent-work:
   jenkins-docker-certs:

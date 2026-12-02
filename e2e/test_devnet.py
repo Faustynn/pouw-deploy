@@ -1,8 +1,8 @@
-"""e2e tests of the whole devnet: 3 nodes, the indexer, Hasura and the explorer.
+"""e2e tests of the whole devnet: 5 nodes, the indexer, Hasura and the explorer.
 
 They run in a fresh test copy of the network (make test, every PR of
-pouw-deploy and every night in Jenkins): a new genesis, all three nodes mine
-from the start, node-2 and node-3 dial node-1. A block takes about 10 s, so the waits are
+pouw-deploy and every night in Jenkins): a new genesis, all five nodes mine
+from the start, node-2..5 dial node-1. A block takes about 10 s, so the waits are
 generous; a test that fails says what it saw last.
 """
 
@@ -17,12 +17,14 @@ import pytest
 import requests
 import websockets
 
-NODES = ["node-1", "node-2", "node-3"]
+NODES = ["node-1", "node-2", "node-3", "node-4", "node-5"]
 # Reward addresses of the miners (compose.yml, test keys of the contracts)
 MINERS = {
     "node-1": "addr:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
     "node-2": "addr:43a72e714401762df66b68c26dfbdf2682aaec9f2474eca4613e424a0fbafd3c",
     "node-3": "addr:66be7e332c7a453332bd9d0a7f7db055f5c5ef1a06ada66d98b39fb6810c473a",
+    "node-4": "addr:0b513ad9b4924015ca0902ed079044d3ac5dbec2306f06948c10da8eb6e39f2d",
+    "node-5": "addr:91a28a0b74381593a4d9469579208926afc8ad82c8839b7644359b9eba9a4b3a",
 }
 HASURA = "http://hasura:8080/v1/graphql"
 # Waiting for one or two blocks. The target is 10 s, but on a busy machine
@@ -103,7 +105,7 @@ def test_nodes_share_the_genesis():
 
 
 def test_nodes_find_each_other():
-    # node-2 and node-3 dial node-1 (POUW_BOOTNODES)
+    # node-2..5 dial node-1 (POUW_BOOTNODES)
     def connected():
         peers = {n: node(n)["peers"] for n in NODES}
         return all(p >= 1 for p in peers.values()), peers
@@ -123,7 +125,7 @@ def test_height_grows():
 
 def test_nodes_have_the_same_tip():
     # gossip (pouw-node#130) and the initial sync (pouw-node#128) keep the
-    # chains of the 3 nodes together
+    # chains of the 5 nodes together
     wait_for("node-1 has a block", node_1_has_a_block)
 
     def same_tip():
@@ -134,7 +136,7 @@ def test_nodes_have_the_same_tip():
 
 
 def test_more_than_one_miner_finds_blocks():
-    """All three nodes mine. Each has a third of the hash power, so within a few
+    """All five nodes mine. Each has a fifth of the hash power, so within a few
     blocks at least two miners have one; the chain of node-1 and the explorer
     (Hasura) both show them, and only the miners of the devnet."""
 
